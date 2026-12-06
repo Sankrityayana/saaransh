@@ -124,7 +124,7 @@ def _read_pdf(p: Path) -> tuple[list[str], int]:
         if failed and failed == len(pages):
             raise IngestError(f"every page of {p.name} failed to read")
         if failed:
-            log.warning("%d of %d pages unreadbale is %s", failed, len(pages), p.name)
+            log.warning("%d of %d pages unreadable is %s", failed, len(pages), p.name)
 
         return pages, ocr_pages
 
