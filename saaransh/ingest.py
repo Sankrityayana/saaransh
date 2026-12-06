@@ -14,7 +14,7 @@ MAX_FILE_BYTES = 25 * 1024 * 1024       # 25 MB
 MAX_UNZIPPED_BYTES = 100 * 1024 * 1024  # 100 MB
 MAX_PAGES = 300                         # 300 pages
 MAX_CHARS = 1_500_000                   # 1.5 million characters
-SCAN_TEXT_THRESHOLD = 50                # Minimum number of characters to consider a file as text
+SCAN_TEXT_THRESHOLD = 50                # below this length + page has images = treat as scan
 
 # first bytes a real file of each type must start with
 MAGIC = {".pdf": b"%PDF", ".docx": b"PK\x03\x04"}
@@ -37,19 +37,15 @@ def read_document(path: str | Path) -> Document:
     if not p.is_file():
         raise IngestError(f"Not a file: {p}")
 
-    size = p.stat().st_size
-    if size == 0:
-        raise IngestError(f"{p.name} is empty")             # Empty file
-
-    size = p.stat().st_size
-    if size == 0:
+    size = p.stat().st_size         # check file size before reading it
+    if size == 0:                                   # empty file
         raise IngestError(f"{p.name} is empty")
-    if size > MAX_FILE_BYTES:
+    if size > MAX_FILE_BYTES:                       # too large
         raise IngestError(f"{p.name} is too large")
 
     ext = p.suffix.lower()
     if ext not in (".pdf", ".docx", ".txt"):
-        raise IngestError(f"unsupported file type {ext!r}; use .pdf, .docx or.txt")
+        raise IngestError(f"unsupported file type {ext!r}; use .pdf, .docx or .txt")
     _check_magic(p, ext)
 
     if ext == ".pdf":
@@ -97,7 +93,7 @@ def _read_pdf(p: Path) -> tuple[list[str], int]:
     try:
         doc = pymupdf.open(p)
     except Exception as exc:
-        raise IngestError(f"cannot open {p.name}: {exec}") from exc
+        raise IngestError(f"cannot open {p.name}: {exc}") from exc
 
     with doc:
         if doc.needs_pass:
@@ -128,7 +124,7 @@ def _read_pdf(p: Path) -> tuple[list[str], int]:
         if failed and failed == len(pages):
             raise IngestError(f"every page of {p.name} failed to read")
         if failed:
-            log.warning("d of %d pages unreadbale is %s", failed, len(pages), p.name)
+            log.warning("%d of %d pages unreadbale is %s", failed, len(pages), p.name)
 
         return pages, ocr_pages
 
@@ -162,7 +158,7 @@ def _read_docx(p: Path) -> str:
     parts = [para.text for para in d.paragraphs]        # get paragraph text
     for table in d.tables:                              # get table text
         for row in table.rows:
-            parts.append("|".join(cell.text.strip() for cell in row.cells))
+            parts.append(" | ".join(cell.text.strip() for cell in row.cells))
     return "\n".join(parts)
 
 
@@ -176,7 +172,7 @@ def _guard_zip(p: Path) -> None:
 
     if total > MAX_UNZIPPED_BYTES:
         raise IngestError(
-            f"{p.name} would expand to {total / 1e6:.0f} MB; limit is"
+            f"{p.name} would expand to {total / 1e6:.0f} MB; limit is "
             f"{MAX_UNZIPPED_BYTES / 1e6:.0f} MB (zip bomb guard)"
         )
 
