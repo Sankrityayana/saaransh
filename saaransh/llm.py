@@ -14,7 +14,7 @@ log = logging.getLogger(__name__)
 
 MAX_PROMPT_CHARS = 400_000          # ~ 100k tokens
 MAX_TOKENS_CAP = 8_192              # bound the reply and the bill
-USER_AGENT = "saaransh/0.1"         
+USER_AGENT = "saaransh/0.1"
 
 
 class LLMError(RuntimeError):
@@ -30,7 +30,7 @@ class Provider(NamedTuple):
 PROVIDERS = {
     "sarvam": Provider("https://api.sarvam.ai/v1/chat/completions", "SARVAM_API_KEY", "sarvam-105b"),
     "openai": Provider("https://api.openai.com/v1/chat/completions", "OPENAI_API_KEY", "gpt-4o-mini"),
-    "ollama": Provider("http://localhost:11434/v1/completions", None, "llama3.2"),
+    "ollama": Provider("http://localhost:11434/v1/chat/completions", None, "llama3.2"),
 }
 
 
