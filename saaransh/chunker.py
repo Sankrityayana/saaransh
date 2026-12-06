@@ -43,7 +43,7 @@ def chunk(text: str, size: int = CHUNK_SIZE, overlap: int = CHUNK_OVERLAP) -> li
         start = max(end - overlap, start + 1)       # always move forward
 
     if len(chunks) > 1 and len(chunks[-1]) < MIN_TAIL:
-        chunks[-2] = f"{chunks[-2]} {chunks.pop()}" 
+        chunks[-2] = f"{chunks[-2]} {chunks.pop()}"
     return chunks
 
 
@@ -51,7 +51,7 @@ def _split_point(text: str, start: int, end: int) -> int:
     # best boundary in the second half of the window: paragraph, sentence, line, word
     floor = start + (end - start) // 2          # floor of the second half
     for sep in ["\n\n", ". ", "\n", " "]:
-        pos = text.rfind(sep, floor, end)               
+        pos = text.rfind(sep, floor, end)
         if pos != -1:
-            return pos + len(sep)                        
+            return pos + len(sep)                
     return end                                  # no boundary: hard cut
