@@ -11,7 +11,7 @@ from pathlib import Path
 from . import __version__
 from .classifier import ClassifyError, classify
 from .extractor import ExtractError, extract
-from .ingest import IngestError, read_document
+from .ingest import Document, IngestError, read_document
 from .llm import LLMError, load_env
 from .qa import answer
 from .summarizer import summarise
@@ -41,7 +41,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
 
-def _run(args: argparse.Namespace, doc) -> str:
+def _run(args: argparse.Namespace, doc: Document) -> str:
     if args.command == "summarise":
         return summarise(doc, style=args.style)
     if args.command == "ask":

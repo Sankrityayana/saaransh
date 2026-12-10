@@ -12,12 +12,12 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 
 from . import __version__
 from .classifier import ClassifyError, classify
 from .extractor import ExtractError, extract
-from .ingest import MAX_FILE_BYTES, IngestError, read_document
+from .ingest import MAX_FILE_BYTES, Document, IngestError, read_document
 from .llm import LLMError
 from .qa import answer
 from .summarizer import summarise
@@ -58,7 +58,7 @@ def analyze(
     question: Annotated[str, Form()] = "",
     fields: Annotated[str, Form()] = "",
     labels: Annotated[str, Form()] = "",
-):
+) -> Response:
     _rate_limit(request)
     if task not in TASKS:
         raise HTTPException(400, f"task must be one of {TASKS}")
@@ -95,7 +95,7 @@ def _save(upload: UploadFile, workdir: Path) -> Path:
     return path
 
 
-def _run(task: str, doc, question: str, fields: str, labels: str):
+def _run(task: str, doc: Document, question: str, fields: str, labels: str) -> object:
     if task == "summarise":
         return summarise(doc)
     if task == "ask":
