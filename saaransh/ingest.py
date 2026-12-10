@@ -7,13 +7,17 @@ import re
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import pymupdf
 
 log = logging.getLogger(__name__)
 
 MAX_FILE_BYTES = 25 * 1024 * 1024       # 25 MB
 MAX_UNZIPPED_BYTES = 100 * 1024 * 1024  # 100 MB
 MAX_PAGES = 300                         # 300 pages
-MAX_CHARS = 1_500_000                   # 1.5 million characters
+MAX_CHARS = 560_000                     # matches chunker.MAX_CHUNKS x (size - overlap)
 SCAN_TEXT_THRESHOLD = 50                # below this length + page has images = treat as scan
 
 # first bytes a real file of each type must start with
@@ -34,6 +38,8 @@ class Document:
 def read_document(path: str | Path) -> Document:
     # read a PDF, DOCX or txt file; raises IngestError
     p = Path(path)
+    if p.is_symlink():
+        raise IngestError(f"{p.name} is a symlink; pass the real path")
     if not p.is_file():
         raise IngestError(f"Not a file: {p}")
 
@@ -80,6 +86,11 @@ def _decode(raw: bytes) -> str:
         return raw.decode("utf-8-sig")
     if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
         return raw.decode("utf-16")
+    if b"\x00" in raw[:1000]:                   # UTF-16 without a BOM
+        try:
+            return raw.decode("utf-16-le" if raw[1:2] == b"\x00" else "utf-16-be")
+        except UnicodeDecodeError:
+            pass
     try:
         return raw.decode("utf-8")
     except UnicodeDecodeError:
@@ -87,7 +98,7 @@ def _decode(raw: bytes) -> str:
 
 
 def _read_pdf(p: Path) -> tuple[list[str], int]:
-    # return (page texts, pages OCR'd)
+    # two values: the page texts, and how many pages needed OCR
     import pymupdf
 
     try:
@@ -114,7 +125,7 @@ def _read_pdf(p: Path) -> tuple[list[str], int]:
                     ocr_pages += 1
                 except IngestError:
                     raise                           # OCR not installed: stop
-                except Exception as exc:            # bad page: skip it
+                except Exception as exc:            # noqa: BLE001 - pymupdf raises many types
                     failed += 1
                     log.warning("page %d OCR failed: %s", page.number + 1, exc)
                     text = ""                       # skip this page
@@ -129,8 +140,8 @@ def _read_pdf(p: Path) -> tuple[list[str], int]:
         return pages, ocr_pages
 
 
-def _ocr(page) -> str:
-    # OCR one page at 200 dpi
+def _ocr(page: pymupdf.Page) -> str:
+    # 200 dpi: below 150 recognition degrades, above 300 only costs time
     try:
         import pytesseract
         from PIL import Image
@@ -146,7 +157,7 @@ def _ocr(page) -> str:
 
 
 def _read_docx(p: Path) -> str:
-    # return paragraph and table text from a DOCX file
+    # tables are a separate collection: paragraphs alone would drop them
     _guard_zip(p)
     import docx
 

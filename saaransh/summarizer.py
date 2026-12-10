@@ -3,11 +3,11 @@ from __future__ import annotations
 
 import logging
 import re
-import secrets
 
-from chunker import ChunkError, chunk
-from ingest import Document
-from llm import LLMError, ask
+from .chunker import ChunkError, chunk
+from .ingest import Document
+from .llm import LLMError, ask
+from .prompts import wrap
 
 log = logging.getLogger(__name__)
 
@@ -54,11 +54,11 @@ def summarise(doc: Document, *, style: str = "bullet points") -> str:
         return "This document is too large to summarise. Split it and try again."
 
     if len(parts) == 1:
-        summary = ask(MAP_PROMPT.format(style=style, body=_wrap(parts[0])), temperature=0.0)
+        summary = ask(MAP_PROMPT.format(style=style, body=wrap(parts[0])), temperature=0.0)
     else:
         partials = _summarise_chunks(parts, style)
         if not partials:
-            raise LLMError("Every chunk failed to summarise")
+            raise LLMError("every chunk failed to summarise")
         summary = ask(REDUCE_PROMPT.format(style=style, body="\n\n".join(partials)),
                        temperature=0.0)
 
@@ -75,7 +75,7 @@ def _summarise_chunks(parts: list[str], style: str) -> list[str]:
     for i, part in enumerate(parts, 1):
         try:
             out.append(
-                ask(MAP_PROMPT.format(style=style, body=_wrap(part)), temperature=0.0)
+                ask(MAP_PROMPT.format(style=style, body=wrap(part)), temperature=0.0)
                 [:MAX_PARTIAL_CHARS]
             )
         except LLMError as exc:
@@ -83,10 +83,6 @@ def _summarise_chunks(parts: list[str], style: str) -> list[str]:
     return out
 
 
-def _wrap(text: str) -> str:
-    # random marker the document cannot guess, and cannot contain
-    token = f"<-{secrets.token_hex(8)}>>"
-    return f"{token}\n{text.replace(token, '')}\n{token}"
 
 
 def _ground(summary:str, source:str) -> str:

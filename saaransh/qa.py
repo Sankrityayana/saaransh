@@ -4,12 +4,12 @@ from __future__ import annotations
 import logging
 import math
 import re
-import secrets
 from collections import Counter
 
-from chunker import ChunkError, chunk
-from ingest import Document
-from llm import LLMError, ask
+from .chunker import ChunkError, chunk
+from .ingest import Document
+from .llm import LLMError, ask
+from .prompts import wrap
 
 log = logging.getLogger(__name__)
 
@@ -72,7 +72,7 @@ def answer(doc: Document, question: str, *, k: int = TOP_K) -> str:
 
 
 def _ask_answer(question: str, picked: list[str], stricter: bool = False) -> str:
-    prompt = ANSWER_PROMPT.format(passage=_wrap("\n\n".join(picked)), question=question)
+    prompt = ANSWER_PROMPT.format(passage=wrap("\n\n".join(picked)), question=question)
     if stricter:
         prompt += "\nYour previous answer could not be verified. Copy the quote exactly."
     try:
@@ -86,7 +86,7 @@ def _parse(reply: str) -> tuple[str, str]:
     # split the model's reply into (answer, quote)
     if reply.strip().upper().startswith("NOT FOUND"):
         return "", ""
-    m = re.search(r"ANSWER:\s*(.*?)\s*QUOTE:\s*(.*)", reply, re.S | re.I)
+    m = re.search(r"ANSWER:\s*(.*?)\s*QUOTE:\s*(.*)", reply, re.DOTALL | re.IGNORECASE)
     if not m:
         return reply.strip(), ""
     return m.group(1).strip(), m.group(2).strip().strip('"')
@@ -99,10 +99,6 @@ def _verify(quote: str, picked: list[str]) -> bool:
     return substantive and norm(quote) in norm("\n\n".join(picked))
 
 
-def _wrap(text: str) -> str:
-    # random marker the document cannot guess, and cannot contain
-    token = f"<<{secrets.token_hex(8)}>>"
-    return f"{token}\n{text.replace(token, '')}\n{token}"
 
 
 def _retrieve(parts: list[str], question: str, k: int) -> list[str]:

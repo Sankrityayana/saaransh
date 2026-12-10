@@ -12,6 +12,8 @@ class ChunkError(ValueError):
 
 def chunk(text: str, size: int = CHUNK_SIZE, overlap: int = CHUNK_OVERLAP) -> list[str]:
     # split text into overlapping chunks, breaking on natural boundaries
+    if not isinstance(text, str):
+        raise ChunkError("text must be a string")
     if size <= 0:
         raise ChunkError("size must be positive")
     if overlap < 0 or overlap >= size:
@@ -43,7 +45,8 @@ def chunk(text: str, size: int = CHUNK_SIZE, overlap: int = CHUNK_OVERLAP) -> li
         start = max(end - overlap, start + 1)       # always move forward
 
     if len(chunks) > 1 and len(chunks[-1]) < MIN_TAIL:
-        chunks[-2] = f"{chunks[-2]} {chunks.pop()}"
+        tail = chunks.pop()                     # pop first: the index shifts
+        chunks[-1] = f"{chunks[-1]} {tail}"
     return chunks
 
 

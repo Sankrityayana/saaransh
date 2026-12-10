@@ -60,8 +60,12 @@ def ask(
         raise LLMError("prompt must be a non-empty string")
     if len(prompt) > MAX_PROMPT_CHARS:
         raise LLMError(f"prompt is {len(prompt):,} chars; limit is {MAX_PROMPT_CHARS:,}")
-    if not 0.0 <= temperature <= 2.0:
-        raise LLMError("temperature must be between 0 and 2")
+    if not isinstance(temperature, (int, float)) or not 0.0 <= temperature <= 2.0:
+        raise LLMError("temperature must be a number between 0 and 2")
+    if not isinstance(max_tokens, int) or max_tokens < 1:
+        raise LLMError("max_tokens must be a positive integer")
+    if not isinstance(timeout, (int, float)) or timeout <= 0:
+        raise LLMError("timeout must be a positive number")
 
     name = os.getenv("LLM_PROVIDER", "mock").strip().lower()
     if name == "mock":
