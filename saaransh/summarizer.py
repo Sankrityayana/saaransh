@@ -5,7 +5,7 @@ import logging
 import re
 import secrets
 
-from chunker import chunk
+from chunker import ChunkError, chunk
 from ingest import Document
 from llm import LLMError, ask
 
@@ -46,9 +46,13 @@ SOURCE:
 def summarise(doc: Document, *, style: str = "bullet points") -> str:
     # Document in, one summary out; figures are checked against the source.
     if not doc.text.strip():
-        return "This document contains no readbale text."
+        return "This document contains no readable text."
 
-    parts = chunk(doc.text)
+    try:
+        parts = chunk(doc.text)
+    except ChunkError:
+        return "This document is too large to summarise. Split it and try again."
+
     if len(parts) == 1:
         summary = ask(MAP_PROMPT.format(style=style, body=_wrap(parts[0])), temperature=0.0)
     else:
