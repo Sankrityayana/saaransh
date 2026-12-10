@@ -6,10 +6,10 @@ import math
 import re
 from collections import Counter
 
+from .checks import wrap
 from .chunker import ChunkError, chunk
 from .ingest import Document
 from .llm import LLMError, ask
-from .prompts import wrap
 
 log = logging.getLogger(__name__)
 

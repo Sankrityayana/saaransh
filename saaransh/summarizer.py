@@ -2,12 +2,11 @@
 from __future__ import annotations
 
 import logging
-import re
 
+from .checks import unverified, wrap
 from .chunker import ChunkError, chunk
 from .ingest import Document
 from .llm import LLMError, ask
-from .prompts import wrap
 
 log = logging.getLogger(__name__)
 
@@ -87,7 +86,7 @@ def _summarise_chunks(parts: list[str], style: str) -> list[str]:
 
 def _ground(summary:str, source:str) -> str:
     # retry once if the summary invented figures; then flag what is left
-    missing = _unverified(summary, source)
+    missing = unverified(summary, source)
     if not missing:
         return summary
 
@@ -102,21 +101,7 @@ def _ground(summary:str, source:str) -> str:
         log.warning("grounding retry failed: %s", exc)
         return summary + f"\n\n[unverified figures: {','.join(sorted(missing))}]"
 
-    still = _unverified(fixed, source)
+    still = unverified(fixed, source)
     if still:
         return fixed + f"\n\n[unverified figures: {','.join(sorted(still))}]"
     return fixed
-
-
-def _unverified(summary:str, source: str) -> set[str]:
-    # figures worth checking: amounts, IDs and dates, not small counts
-    return _figures(summary) - _figures(source)
-
-
-def _figures(text: str) -> set[str]:
-    out: set[str] = set()
-    for token in re.findall(r"\d[\d,.]*\d|\d", text):
-        clean = token.replace(",", "").rstrip(".")
-        if len(clean) >= 4 or "," in token or "." in token:
-            out.add(clean)
-    return out

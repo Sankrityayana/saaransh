@@ -82,5 +82,5 @@ def test_retrieval_picks_the_relevant_chunk():
 
 
 def test_shared_delimiter_helper():
-    from saaransh import prompts, qa, summarizer
-    assert qa.wrap is prompts.wrap is summarizer.wrap
+    from saaransh import checks, qa, summarizer
+    assert qa.wrap is checks.wrap is summarizer.wrap
