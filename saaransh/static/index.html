@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>saaransh — document analysis</title>
+<style>
+  :root { color-scheme: light dark; --fg:#1a1a1a; --muted:#666; --line:#ddd; --bg:#fff; }
+  @media (prefers-color-scheme: dark) {
+    :root { --fg:#e8e8e8; --muted:#999; --line:#333; --bg:#111; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:2rem 1rem; font:16px/1.5 system-ui, sans-serif; color:var(--fg); background:var(--bg); }
+  main { max-width: 42rem; margin: 0 auto; }
+  h1 { font-size:1.4rem; margin:0 0 .25rem; }
+  p.sub { color:var(--muted); margin:0 0 2rem; font-size:.9rem; }
+  label { display:block; font-size:.85rem; color:var(--muted); margin:.9rem 0 .3rem; }
+  input, select, textarea, button { width:100%; padding:.6rem; font:inherit; color:inherit;
+    background:transparent; border:1px solid var(--line); border-radius:6px; }
+  textarea { min-height:4.5rem; resize:vertical; }
+  button { margin-top:1.2rem; cursor:pointer; font-weight:600; }
+  button:disabled { opacity:.5; cursor:progress; }
+  pre { white-space:pre-wrap; word-break:break-word; border:1px solid var(--line);
+        border-radius:6px; padding:1rem; margin-top:1.5rem; min-height:3rem; }
+  .err { color:#c0392b; }
+  footer { margin-top:3rem; font-size:.75rem; color:var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>saaransh</h1>
+  <p class="sub">Upload a PDF, DOCX or TXT file. Summarise it, ask about it, extract fields, or classify it.</p>
+
+  <form id="f">
+    <label for="file">Document</label>
+    <input id="file" name="file" type="file" accept=".pdf,.docx,.txt" required>
+
+    <label for="task">Task</label>
+    <select id="task" name="task">
+      <option value="summarise">Summarise</option>
+      <option value="ask">Ask a question</option>
+      <option value="extract">Extract fields</option>
+      <option value="classify">Classify</option>
+    </select>
+
+    <div id="extra"></div>
+    <button id="go" type="submit">Analyse</button>
+  </form>
+
+  <pre id="out" aria-live="polite"></pre>
+  <footer id="stamp"></footer>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const extra = $("extra");
+
+// fields per task; textContent only, never innerHTML
+const FIELDS = {
+  ask:      [["question", "Question", "textarea", "What is the invoice amount?"]],
+  extract:  [["fields", "Fields (JSON)", "textarea", '{"invoice_no": "string", "amount": "number"}']],
+  classify: [["labels", "Labels (comma separated)", "text", "invoice, contract, report"]],
+};
+
+function renderExtra() {
+  extra.replaceChildren();
+  for (const [name, label, kind, hint] of FIELDS[$("task").value] || []) {
+    const l = document.createElement("label");
+    l.textContent = label;
+    l.htmlFor = name;
+    const input = document.createElement(kind);
+    input.id = name; input.name = name; input.placeholder = hint;
+    extra.append(l, input);
+  }
+}
+
+$("task").addEventListener("change", renderExtra);
+renderExtra();
+
+$("f").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const out = $("out"), button = $("go");
+  out.textContent = "Working…";
+  out.classList.remove("err");
+  button.disabled = true;
+
+  try {
+    const body = new FormData($("f"));
+    const res = await fetch("/analyze", { method: "POST", body });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || res.statusText);
+    const value = data.result;
+    out.textContent = typeof value === "string" ? value : JSON.stringify(value, null, 2);
+  } catch (err) {
+    out.textContent = "Error: " + err.message;
+    out.classList.add("err");
+  } finally {
+    button.disabled = false;
+  }
+});
+
+$("stamp").textContent = "build " + new Date().toISOString().slice(0, 16).replace("T", " ") + " · v0.1.0";
+</script>
+</body>
+</html>
