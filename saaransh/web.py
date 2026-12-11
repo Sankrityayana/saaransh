@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response
 
 from . import __version__
@@ -39,6 +40,28 @@ _hits: dict[str, deque] = defaultdict(deque)
 def _http_error(request: Request, exc: HTTPException) -> JSONResponse:
     # one error shape everywhere: the page reads `error`, never `detail`
     return JSONResponse({"error": exc.detail}, status_code=exc.status_code)
+
+
+@app.exception_handler(RequestValidationError)
+def _validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+    # FastAPI's 422 body is {"detail": [...]}; the page expects {"error": ...}
+    missing = [e["loc"][-1] for e in exc.errors() if e.get("type") == "missing"]
+    message = f"missing field: {', '.join(missing)}" if missing else "invalid request"
+    return JSONResponse({"error": message}, status_code=422)
+
+
+@app.middleware("http")
+async def _security_headers(request: Request, call_next):
+    # defence in depth: the page renders model output, so restrict what it can load
+    response = await call_next(request)
+    response.headers.setdefault("Content-Security-Policy",
+                                "default-src 'self'; script-src 'self' 'unsafe-inline'; "
+                                "style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+                                "frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    return response
 
 
 @app.get("/")
@@ -93,6 +116,8 @@ def _save(upload: UploadFile, workdir: Path) -> Path:
             if written > MAX_FILE_BYTES:
                 raise IngestError(f"file is larger than {MAX_FILE_BYTES // 1_000_000} MB")
             out.write(chunk)
+    if written == 0:
+        raise IngestError("the uploaded file is empty")
     return path
 
 

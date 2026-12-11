@@ -161,6 +161,21 @@ def check_web() -> None:
     record("web ignores client filename", r.status_code == 200)
 
     web._hits.clear()
+    r = client.post("/analyze", data={"task": "summarise"})
+    record("web 422 uses the error key", "error" in r.json() and "detail" not in r.json())
+
+    web._hits.clear()
+    r = client.post("/analyze", files={"file": ("a.pdf", io.BytesIO(b""), "application/pdf")},
+                    data={"task": "summarise"})
+    record("web empty upload message", "empty" in r.json().get("error", ""))
+
+    headers = client.get("/").headers
+    record("web security headers",
+           headers.get("x-content-type-options") == "nosniff"
+           and headers.get("x-frame-options") == "DENY"
+           and "default-src" in headers.get("content-security-policy", ""))
+
+    web._hits.clear()
     for _ in range(web.RATE_LIMIT + 1):
         pdf.seek(0)
         last = client.post("/analyze", files={"file": ("d.pdf", pdf, "application/pdf")},

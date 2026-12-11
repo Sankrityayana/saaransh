@@ -140,6 +140,28 @@ def test_temp_files_are_removed(client, stubbed, monkeypatch):
     assert made and all(not p.exists() for p in made)
 
 
+def test_validation_error_uses_the_error_key(client):
+    """FastAPI's 422 body is {"detail": [...]}; the page reads .error."""
+    res = client.post("/analyze", data={"task": "summarise"})
+    assert res.status_code == 422
+    assert "error" in res.json()
+    assert "detail" not in res.json()
+
+
+def test_empty_upload_says_so(client, stubbed):
+    res = upload(client, data=b"")
+    assert res.status_code == 400
+    assert res.json()["error"] == "the uploaded file is empty"   # no temp name leaked
+
+
+def test_security_headers(client):
+    headers = client.get("/").headers
+    assert headers["x-content-type-options"] == "nosniff"
+    assert headers["x-frame-options"] == "DENY"
+    assert headers["referrer-policy"] == "no-referrer"
+    assert "default-src 'self'" in headers["content-security-policy"]
+
+
 def test_rate_limit(client, stubbed):
     for _ in range(web.RATE_LIMIT):
         assert upload(client).status_code == 200
