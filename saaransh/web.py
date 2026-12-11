@@ -30,7 +30,8 @@ ALLOWED_SUFFIXES = (".pdf", ".docx", ".txt")
 TASKS = ("summarise", "ask", "extract", "classify")
 STATIC = Path(__file__).parent / "static" / "index.html"
 
-app = FastAPI(title="saaransh", version=__version__, docs_url=None, redoc_url=None)
+app = FastAPI(title="saaransh", version=__version__,
+              docs_url=None, redoc_url=None, openapi_url=None)
 _hits: dict[str, deque] = defaultdict(deque)
 
 

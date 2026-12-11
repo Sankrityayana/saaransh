@@ -168,6 +168,26 @@ def check_web() -> None:
     record("web rate limits", last.status_code == 429)
 
 
+def check_packaging() -> None:
+    import tomllib
+
+    meta = tomllib.loads((ROOT / "pyproject.toml").read_text())
+    project = meta.get("project", {})
+    record("pyproject parses", bool(project))
+    record("console script declared",
+           project.get("scripts", {}).get("saaransh") == "saaransh.cli:main")
+    record("version is dynamic",
+           meta.get("tool", {}).get("setuptools", {}).get("dynamic", {}).get("version")
+           == {"attr": "saaransh.__version__"})
+    record("static page is package data",
+           "static/*.html" in meta.get("tool", {}).get("setuptools", {})
+           .get("package-data", {}).get("saaransh", []))
+
+    import saaransh
+    page = Path(saaransh.__file__).parent / "static" / "index.html"
+    record("static page ships with the package", page.is_file())
+
+
 def check_page() -> None:
     html = (ROOT / "saaransh" / "static" / "index.html").read_text()
     record("page never assigns innerHTML", not re.search(r"\.innerHTML\s*=", html))
@@ -211,7 +231,7 @@ const puppeteer = require('puppeteer-core');
 
 def main() -> int:
     for check in (check_tooling, check_imports, check_rules, check_deps,
-                  check_cli, check_web, check_page):
+                  check_cli, check_web, check_packaging, check_page):
         try:
             check()
         except Exception as exc:  # noqa: BLE001 - a crashing check is a failed check
