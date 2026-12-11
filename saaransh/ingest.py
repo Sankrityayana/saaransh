@@ -14,8 +14,8 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-MAX_FILE_BYTES = 25 * 1024 * 1024       # 25 MB
-MAX_UNZIPPED_BYTES = 100 * 1024 * 1024  # 100 MB
+MAX_FILE_BYTES = 25 * 1024 * 1024       # 25 MiB
+MAX_UNZIPPED_BYTES = 100 * 1024 * 1024  # 100 MiB
 MAX_PAGES = 300                         # 300 pages
 MAX_CHARS = 560_000                     # matches chunker.MAX_CHUNKS x (size - overlap)
 SCAN_TEXT_THRESHOLD = 50                # below this length + page has images = treat as scan
@@ -187,8 +187,8 @@ def _guard_zip(p: Path) -> None:
 
     if total > MAX_UNZIPPED_BYTES:
         raise IngestError(
-            f"{p.name} would expand to {total / 1e6:.0f} MB; limit is "
-            f"{MAX_UNZIPPED_BYTES / 1e6:.0f} MB (zip bomb guard)"
+            f"{p.name} would expand to {total / 2**20:.0f} MiB; limit is "
+            f"{MAX_UNZIPPED_BYTES // 2**20} MiB (zip bomb guard)"
         )
 
 

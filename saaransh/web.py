@@ -114,7 +114,7 @@ def _save(upload: UploadFile, workdir: Path) -> Path:
         while chunk := upload.file.read(64 * 1024):
             written += len(chunk)
             if written > MAX_FILE_BYTES:
-                raise IngestError(f"file is larger than {MAX_FILE_BYTES // 1_000_000} MB")
+                raise IngestError(f"file is larger than {MAX_FILE_BYTES / 2**20:.1f} MiB")
             out.write(chunk)
     if written == 0:
         raise IngestError("the uploaded file is empty")
