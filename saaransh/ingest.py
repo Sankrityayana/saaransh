@@ -19,6 +19,11 @@ MAX_UNZIPPED_BYTES = 100 * 1024 * 1024  # 100 MB
 MAX_PAGES = 300                         # 300 pages
 MAX_CHARS = 560_000                     # matches chunker.MAX_CHUNKS x (size - overlap)
 SCAN_TEXT_THRESHOLD = 50                # below this length + page has images = treat as scan
+OCR_HELP = (
+    "this page is a scan and needs OCR. Install it with:\n"
+    "  pip install pytesseract pillow\n"
+    "  winget install UB-Mannheim.TesseractOCR"
+)
 
 # first bytes a real file of each type must start with
 MAGIC = {".pdf": b"%PDF", ".docx": b"PK\x03\x04"}
@@ -146,14 +151,13 @@ def _ocr(page: pymupdf.Page) -> str:
         import pytesseract
         from PIL import Image
     except ImportError as exc:
-        raise IngestError(
-            "this page is a scan and needs OCR. Install it with: \n"
-            "  pip install pytesseract pillow\n"
-            "  winget install UB-Mannheim.TesseractOCR\n"
-        ) from exc
+        raise IngestError(OCR_HELP) from exc
 
     pix = page.get_pixmap(dpi=200)
-    return pytesseract.image_to_string(Image.open(io.BytesIO(pix.tobytes("png"))))
+    try:
+        return pytesseract.image_to_string(Image.open(io.BytesIO(pix.tobytes("png"))))
+    except pytesseract.TesseractNotFoundError as exc:   # package present, engine missing
+        raise IngestError(OCR_HELP) from exc
 
 
 def _read_docx(p: Path) -> str:

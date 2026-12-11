@@ -69,6 +69,18 @@ def test_scan_needs_ocr_or_is_ocrd(scanned_pdf):
         assert "needs OCR" in str(exc)
 
 
+def test_missing_engine_gives_the_install_message(scanned_pdf, monkeypatch):
+    """pytesseract installed but the Tesseract binary absent must not look like a bad page."""
+    import pytesseract
+
+    def boom(*args, **kwargs):
+        raise pytesseract.TesseractNotFoundError()
+
+    monkeypatch.setattr(pytesseract, "image_to_string", boom)
+    with pytest.raises(IngestError, match="needs OCR"):
+        read_document(scanned_pdf)
+
+
 def test_caps_agree_with_chunker():
     from saaransh.chunker import CHUNK_OVERLAP, CHUNK_SIZE, MAX_CHUNKS
     assert MAX_CHARS == MAX_CHUNKS * (CHUNK_SIZE - CHUNK_OVERLAP)
